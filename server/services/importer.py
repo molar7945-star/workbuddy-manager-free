@@ -341,35 +341,38 @@ async def refresh_tokens(refresh_token: str, realm: Realm) -> dict:
 async def fetch_login_account(access_token: str, realm: Realm) -> dict:
     """向上游核实令牌并取回账号信息（uid / nickname）。
 
-    `/v2/plugin/login/account` 在扫码流程里要带 `state`，但它本质是
-    「凭令牌读当前账号」，只带 Bearer 也能读（实测 200）。核实是导入的
-    **关键一步**：没有它，一条拼错的 token 也会被写进账号池，直到网关发
-    请求时才暴露。
+    两个候选端点（按序尝试）：
+      1. `/v2/plugin/account` —— 直接按 Bearer 返回完整身份（uid / nickname / uin）。
+      2. `/v2/plugin/login/account` —— 扫码流程用的旧端点。上游现在对「非 state
+         登录会话」的凭据一律回 12151「not choose login account」（实测 2026-12-30：
+         两个域名、带不带 X-Device-Token 都是），只作回退保留。
 
     错误分档：401 = 令牌无效 / 过期（用户可修）；5xx / 网络 = 上游暂时不可用
     （重试即可）。两者的处理方式完全不同，不能混成一句话。
     """
+    headers = realm_headers(realm, access_token)
+    tried: list[str] = []
     try:
         async with config.http_client(config.TENCENT_TIMEOUT, connect=5) as client:
-            resp = await client.get(
-                f'{chat_base(realm)}/v2/plugin/login/account',
-                headers=realm_headers(realm, access_token),
-            )
+            for path in ('/v2/plugin/account', '/v2/plugin/login/account'):
+                resp = await client.get(f'{chat_base(realm)}{path}', headers=headers)
+                if resp.status_code == 401:
+                    raise ImportFailure(
+                        'token 无效或已过期，请在客户端重新登录后导出新的令牌')
+                if resp.status_code >= 500:
+                    raise ImportFailure(
+                        f'腾讯接口暂时不可用（HTTP {resp.status_code}），请稍后重试',
+                        status=502,
+                    )
+                code, msg, data = _parse_envelope(resp)
+                if code == 0 and isinstance(data, dict) and data.get('uid'):
+                    return data
+                tried.append(f'{path} → {code} {msg}'.strip())
+    except ImportFailure:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise ImportFailure(f'校验令牌时无法连接腾讯接口：{exc}', status=502) from exc
-
-    if resp.status_code == 401:
-        raise ImportFailure('token 无效或已过期，请在客户端重新登录后导出新的令牌')
-    code, msg, data = _parse_envelope(resp)
-    if resp.status_code >= 500:
-        raise ImportFailure(
-            f'腾讯接口暂时不可用（HTTP {resp.status_code}），请稍后重试', status=502,
-        )
-    if code != 0:
-        raise ImportFailure(f'校验失败：{code} {msg}'.strip())
-    if not isinstance(data, dict):
-        raise ImportFailure('校验失败：上游返回了非预期的数据结构', status=502)
-    return data
+    raise ImportFailure('校验失败：' + '；'.join(tried))
 
 
 # ── 单个 / 批量导入 ──────────────────────────────────────────

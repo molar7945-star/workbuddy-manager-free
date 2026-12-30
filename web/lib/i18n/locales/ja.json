@@ -773,7 +773,8 @@
     "rowFailed": "✗ {name}：{error}",
     "realmLabel": "アカウントのエディション",
     "realmAuto": "自動判定（{realm} に従う）",
-    "tooMany": "1 回のインポートは最大 50 アカウントです"
+    "tooMany": "1 回のインポートは最大 50 アカウントです",
+    "fileRemove": "削除"
   },
   "region": {
     "HK": "中国香港",

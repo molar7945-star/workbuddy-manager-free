@@ -773,7 +773,8 @@
     "rowFailed": "✗ {name}：{error}",
     "realmLabel": "帳號版本",
     "realmAuto": "自動判斷（跟隨 {realm}）",
-    "tooMany": "一次最多匯入 50 個帳號"
+    "tooMany": "一次最多匯入 50 個帳號",
+    "fileRemove": "移除"
   },
   "region": {
     "HK": "中國香港",

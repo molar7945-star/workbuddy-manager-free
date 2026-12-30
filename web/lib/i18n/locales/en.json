@@ -797,7 +797,8 @@
     "rowFailed": "✗ {name}: {error}",
     "realmLabel": "Account edition",
     "realmAuto": "Detect automatically (follows {realm})",
-    "tooMany": "At most 50 accounts per import"
+    "tooMany": "At most 50 accounts per import",
+    "fileRemove": "Remove"
   },
   "region": {
     "HK": "Hong Kong SAR China",

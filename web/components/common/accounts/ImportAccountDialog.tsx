@@ -68,8 +68,10 @@ export function ImportAccountDialog({
   const {realm} = useRealm();
   const [accessToken, setAccessToken] = useState('');
   const [refreshToken, setRefreshToken] = useState('');
-  /** 粘贴或文件读出的大段文本（导出 JSON / auth 文件 / 裸令牌） */
+  /** 粘贴的大段文本（导出 JSON / auth 文件 / 裸令牌） */
   const [text, setText] = useState('');
+  /** 选择的文件：只保留文件名/大小/内容，**不把全文塞进输入框**（5 KB 的 JSON 会把弹窗撑爆，用户也不看它） */
+  const [filePick, setFilePick] = useState<{name: string; size: number; content: string} | null>(null);
   /** 版本：默认跟随全站切换；留空表示「按令牌 issuer 自动判断」 */
   const [realmOverride, setRealmOverride] = useState<'auto' | 'cn' | 'global'>('auto');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -84,6 +86,7 @@ export function ImportAccountDialog({
     setAccessToken('');
     setRefreshToken('');
     setText('');
+    setFilePick(null);
     setRealmOverride('auto');
     setPhase('idle');
     setMessage('');
@@ -99,7 +102,9 @@ export function ImportAccountDialog({
     }
     try {
       const content = await file.text();
-      setText(content);
+      setFilePick({name: file.name, size: file.size, content});
+      // 文件内容不再倒进输入框：用户不看它，长 JSON 还会把弹窗撑爆。
+      setText('');
       // 文件导入时清掉手填的令牌：两者同传会让「用哪个」变得含糊，
       // 而后端的优先级是显式字段 > 文本，静默以手填为准反而更难排查。
       setAccessToken('');
@@ -114,7 +119,7 @@ export function ImportAccountDialog({
   async function submit() {
     const access = accessToken.trim();
     const refresh = refreshToken.trim();
-    const body = text.trim();
+    const body = (filePick?.content ?? text).trim();
     if (!access && !refresh && !body) {
       setPhase('idle');
       setMessage(t('importAccount.empty'));
@@ -168,7 +173,7 @@ export function ImportAccountDialog({
 
   const busy = phase === 'busy';
   const canSubmit = !busy
-    && Boolean(accessToken.trim() || refreshToken.trim() || text.trim());
+    && Boolean(accessToken.trim() || refreshToken.trim() || text.trim() || filePick);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -243,15 +248,33 @@ export function ImportAccountDialog({
                 />
               </label>
             </div>
-            <Textarea
-              id="import-text"
-              rows={4}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t('importAccount.textPlaceholder')}
-              className="font-mono text-[11px]"
-              spellCheck={false}
-            />
+            {filePick ? (
+              <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px]">
+                <span className="min-w-0 flex-1 truncate font-mono" title={filePick.name}>
+                  {filePick.name}
+                </span>
+                <span className="shrink-0 text-muted-foreground">
+                  {(filePick.size / 1024).toFixed(1)} KB
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded-full px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => setFilePick(null)}
+                >
+                  {t('importAccount.fileRemove')}
+                </button>
+              </div>
+            ) : (
+              <Textarea
+                id="import-text"
+                rows={4}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={t('importAccount.textPlaceholder')}
+                className="font-mono text-[11px]"
+                spellCheck={false}
+              />
+            )}
             <p className="text-[10px] leading-4 text-muted-foreground">
               {t('importAccount.textHint')}
             </p>

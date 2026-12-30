@@ -773,7 +773,8 @@
     "rowFailed": "✗ {name}：{error}",
     "realmLabel": "账号版本",
     "realmAuto": "自动判断（跟随 {realm}）",
-    "tooMany": "一次最多导入 50 个账号"
+    "tooMany": "一次最多导入 50 个账号",
+    "fileRemove": "移除"
   },
   "region": {
     "HK": "中国香港",

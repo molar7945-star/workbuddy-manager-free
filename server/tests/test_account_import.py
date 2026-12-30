@@ -573,5 +573,52 @@ class ImportEndpointHttpTest(unittest.TestCase):
         self.assertEqual(doc['auth']['realm'], 'global')
 
 
+
+
+class FetchLoginAccountEndpointTest(unittest.TestCase):
+    """核实令牌的身份端点：新 `/v2/plugin/account` 优先，旧 `/v2/plugin/login/account` 回退。
+
+    上游对旧端点现在一律回 12151 not choose login account（实测 2026-12-30），
+    如果不先试新端点，手机号登录 / 企业切换导出的账号全部导不进来。
+    """
+
+    def _run(self, get):
+        client = _Client({'GET': get})
+        with mock.patch.object(config, 'http_client', lambda *a, **k: client):
+            return asyncio.run(importer.fetch_login_account('tok', 'cn')), client
+
+    def test_new_plugin_account_endpoint_wins(self) -> None:
+        urls = []
+
+        def get(url, kw):
+            urls.append(url)
+            return _Resp(200, {'code': 0, 'msg': 'OK',
+                               'data': {'uid': UID, 'nickname': '130****3310'}})
+
+        info, _ = self._run(get)
+        self.assertEqual(info['uid'], UID)
+        self.assertEqual(len(urls), 1, '新端点成功就不该再打旧端点')
+        self.assertTrue(urls[0].endswith('/v2/plugin/account'))
+
+    def test_12151_on_new_endpoint_falls_back_to_old(self) -> None:
+        def get(url, kw):
+            if url.endswith('/v2/plugin/account'):
+                return _Resp(200, {'code': 12151, 'msg': '12151:not choose login account'})
+            return _Resp(200, {'code': 0, 'msg': 'OK',
+                               'data': {'uid': UID, 'nickname': '130****0000'}})
+
+        info, client = self._run(get)
+        self.assertEqual(info['uid'], UID)
+        self.assertEqual(len(client.calls), 2)
+
+    def test_both_endpoints_12151_raises_with_detail(self) -> None:
+        def get(url, kw):
+            return _Resp(200, {'code': 12151, 'msg': '12151:not choose login account'})
+
+        with self.assertRaises(importer.ImportFailure) as ctx:
+            self._run(get)
+        self.assertIn('12151', str(ctx.exception))
+        self.assertEqual(ctx.exception.status, 400)
+
 if __name__ == '__main__':
     unittest.main()
