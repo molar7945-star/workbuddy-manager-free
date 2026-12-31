@@ -21,7 +21,7 @@ import logging
 import time
 
 from .. import config
-from . import reload, wb2api
+from . import wb2api
 
 logger = logging.getLogger('workbuddy.autoclean')
 
@@ -78,9 +78,9 @@ async def sweep_once() -> dict:
                 '自动移除封禁账号：file=%s uid=%s reason=%s',
                 fname, str(a.get('uid') or '')[:8], str(a.get('disabled_reason') or ''),
             )
-        if removed:
-            # 旧版上游只在启动时扫描 auths/，删完要重载才真正从池里消失。
-            reload.request_restart()
+        # 不再 reload：wb2api 已加 auths/ 目录轮询热加载（internal/pool/watch.go，
+        # 5 秒一轮）→ 删掉文件后池里自动剔除账号。reload 会换 pid、打断在途请求、
+        # 宿主 eBPF 探针还得重挂丢数，没必要再来一次。
     except Exception as exc:  # noqa: BLE001
         error = str(exc) or exc.__class__.__name__
         logger.warning('自动移除巡检失败：%s', error)

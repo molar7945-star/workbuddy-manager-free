@@ -19,7 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from server.services import autoclean, reload, wb2api  # noqa: E402
+from server.services import autoclean, wb2api  # noqa: E402
 
 
 def _acc(file: str, uid: str, **kw) -> dict:
@@ -39,12 +39,10 @@ class SweepTest(unittest.TestCase):
             deleted.append(name)
             return True
 
-        self.restart = mock.Mock(return_value=True)
         patches = [
             mock.patch.object(wb2api, 'list_auth_accounts', lambda: accounts),
             mock.patch.object(wb2api, 'merge_pool_status', lambda accts, st: accts),
             mock.patch.object(wb2api, 'delete_auth_account', fake_delete),
-            mock.patch.object(reload, 'request_restart', self.restart),
             mock.patch.object(wb2api, 'get_status', mock.AsyncMock(return_value={'accounts': []})),
         ]
         for p in patches:
@@ -56,7 +54,7 @@ class SweepTest(unittest.TestCase):
                 p.stop()
         return res, deleted
 
-    def test_disabled_account_removed_and_reload_requested(self) -> None:
+    def test_disabled_account_removed_no_reload(self) -> None:
         accounts = [
             _acc('workbuddy-bad.json', 'bad-uid', disabled=True,
                  disabled_reason='401 credential rejected'),
@@ -67,7 +65,6 @@ class SweepTest(unittest.TestCase):
         self.assertEqual([r['file'] for r in res['removed']], ['workbuddy-bad.json'])
         self.assertEqual(res['removed'][0]['reason'], '401 credential rejected')
         self.assertEqual(res['error'], '')
-        self.restart.assert_called_once()
 
     def test_panel_disabled_account_kept(self) -> None:
         accounts = [
@@ -77,7 +74,6 @@ class SweepTest(unittest.TestCase):
         res, deleted = self._sweep(accounts)
         self.assertEqual(deleted, [])
         self.assertEqual(res['removed'], [])
-        self.restart.assert_not_called()
 
     def test_healthy_account_untouched(self) -> None:
         accounts = [_acc('workbuddy-ok.json', 'ok-uid')]
@@ -99,7 +95,6 @@ class SweepTest(unittest.TestCase):
         res, deleted = self._sweep(accounts)
         self.assertEqual(sorted(deleted), ['workbuddy-a.json', 'workbuddy-b.json'])
         self.assertEqual(len(res['removed']), 2)
-        self.restart.assert_called_once()
 
     def test_status_error_recorded_not_raised(self) -> None:
         with mock.patch.object(wb2api, 'list_auth_accounts', lambda: []), \
