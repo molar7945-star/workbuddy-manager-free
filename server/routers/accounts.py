@@ -8,8 +8,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from .. import config, db, security
 from ..services import (
-    credits as creditsvc, importer, modelcatalog, reload, tasklog, taskrun, tencent,
-    wb2api,
+    autoclean, credits as creditsvc, importer, modelcatalog, reload, tasklog, taskrun,
+    tencent, wb2api,
 )
 from ..services.realm import realm_of, supports_checkin
 
@@ -364,6 +364,18 @@ def _load(filename: str) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail='账号文件不存在') from exc
+
+
+@router.get('/accounts/auto-clean')
+async def autoclean_state(user: dict = Depends(security.current_user)) -> dict:
+    """封禁账号自动移除的巡检状态（最近一轮删了谁 / 报错）。"""
+    return autoclean.state()
+
+
+@router.post('/accounts/auto-clean/run')
+async def autoclean_run(user: dict = Depends(security.require_admin)) -> dict:
+    """立刻跑一轮自动移除（不等后台 60s 巡检）。"""
+    return await autoclean.sweep_once()
 
 
 @router.post('/accounts/{filename}/checkin')

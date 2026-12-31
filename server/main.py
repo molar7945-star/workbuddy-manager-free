@@ -17,7 +17,7 @@ from .routers import (
     accounts, anthropic, auth, gateway, keys, logs, models, playground,
     responses, security as security_router, settings, stats, system,
 )
-from .services import tasklog, taskrun
+from .services import autoclean, tasklog, taskrun
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +34,14 @@ async def lifespan(app: FastAPI):
     # 定时领奖（成长任务里幂等的那一半）：只把已完成任务的奖励领回来，不伪造
     # 任何活跃上报，因此可以安全地到点自动跑。点亮那半只允许手动（见 taskrun）
     taskrun.start_scheduler()
+    # 封禁 / 失效账号自动移除（上游 disabled → 删 auth 文件 + 重载上游）
+    autoclean.start()
     try:
         yield
     finally:
         tasklog.stop_collector()
         taskrun.stop_scheduler()
+        autoclean.stop()
 
 
 def _warn_if_exposed() -> None:

@@ -57,6 +57,11 @@ TENCENT_TIMEOUT = _env_int('WB_TENCENT_TIMEOUT', 15)
 # 太高又容易触发腾讯风控。5 是保守且够快的取值。
 CHECKIN_CONCURRENCY = max(1, _env_int('WB_CHECKIN_CONCURRENCY', 5))
 TRUST_PROXY = _env('WB_TRUST_PROXY', '1') == '1'
+
+# 封禁 / 失效账号自动移除：上游 /status 里 disabled 的号 → 删 auth 文件并重载上游。
+# 默认开；关掉用 WB_AUTO_CLEAN=0。间隔（秒）下限见 services/autoclean.py。
+AUTO_CLEAN = _env('WB_AUTO_CLEAN', '1') == '1'
+AUTO_CLEAN_INTERVAL = max(15, _env_int('WB_AUTO_CLEAN_INTERVAL', 60))
 # 可信反向代理跳数：用于从 X-Forwarded-For 右侧取真实客户端 IP。
 # 前面直接是 1Panel/OpenResty 时保持 1；若还挂了 CDN 则设为 CDN+反代的层数。
 TRUSTED_PROXY_HOPS = _env_int('WB_TRUSTED_PROXY_HOPS', 1)
