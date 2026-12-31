@@ -17,7 +17,7 @@ from .routers import (
     accounts, anthropic, auth, gateway, keys, logs, models, playground,
     responses, security as security_router, settings, stats, system,
 )
-from .services import autoclean, tasklog, taskrun
+from .services import a6takedown, autoclean, tasklog, taskrun
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +36,15 @@ async def lifespan(app: FastAPI):
     taskrun.start_scheduler()
     # 封禁 / 失效账号自动移除（上游 disabled → 删 auth 文件 + 重载上游）
     autoclean.start()
+    # a6api 供货挂牌自动下架（workbuddy 号池对该模型无可用账号时）
+    a6takedown.start()
     try:
         yield
     finally:
         tasklog.stop_collector()
         taskrun.stop_scheduler()
         autoclean.stop()
+        a6takedown.stop()
 
 
 def _warn_if_exposed() -> None:

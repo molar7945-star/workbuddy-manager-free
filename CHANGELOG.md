@@ -23,6 +23,13 @@
 ## [未发布]
 
 ### 新增
+- **workbuddy 号池没号可用时自动下架 a6api 挂牌**：new-api 的 workbuddy 模型在
+  workbuddy2api 号池里没有任何可用账号时（全被限流 / 全被禁用），a6api 商户那边对应的
+  挂牌就成了必坏请求——现在会自动调 a6api 商户开放 API 把它下架
+  （`PUT /api/sup/v1/listings/state`，state=offline）。同一个 a6api 渠道模型对应
+  free 与 paid 两个 new-api 模型时，只要还有一个有可用账号就不下架。
+  密钥放环境变量 `A6_SUP_KEY`（a6sk_ 开头，需 listings:read + listings:write）。
+  巡检状态 `GET /api/accounts/a6-takedown`，立即跑一轮 `POST /api/accounts/a6-takedown/run`。
 
 - **账号页新增「导入 Token」**：不用扫码，粘贴一条有效的 `accessToken` 就能把账号
   加进来。账号标识、昵称、有效期与版本都由面板向上游核实，**多余的字段一律忽略**——

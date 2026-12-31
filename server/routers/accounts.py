@@ -8,8 +8,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from .. import config, db, security
 from ..services import (
-    autoclean, credits as creditsvc, importer, modelcatalog, reload, tasklog, taskrun,
-    tencent, wb2api,
+    a6takedown, autoclean, credits as creditsvc, importer, modelcatalog, reload, tasklog,
+    taskrun, tencent, wb2api,
 )
 from ..services.realm import realm_of, supports_checkin
 
@@ -364,6 +364,18 @@ def _load(filename: str) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail='账号文件不存在') from exc
+
+
+@router.get('/accounts/a6-takedown')
+async def a6_takedown_state(user: dict = Depends(security.current_user)) -> dict:
+    """a6api 供货挂牌自动下架：最近一轮的挂牌可用性与下架记录。"""
+    return a6takedown.state()
+
+
+@router.post('/accounts/a6-takedown/run')
+async def a6_takedown_run(user: dict = Depends(security.require_admin)) -> dict:
+    """立刻跑一轮 a6api 挂牌下架检查。"""
+    return await a6takedown.check_once()
 
 
 @router.get('/accounts/auto-clean')

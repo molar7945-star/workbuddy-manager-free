@@ -62,6 +62,13 @@ TRUST_PROXY = _env('WB_TRUST_PROXY', '1') == '1'
 # 默认开；关掉用 WB_AUTO_CLEAN=0。间隔（秒）下限见 services/autoclean.py。
 AUTO_CLEAN = _env('WB_AUTO_CLEAN', '1') == '1'
 AUTO_CLEAN_INTERVAL = max(15, _env_int('WB_AUTO_CLEAN_INTERVAL', 60))
+
+# a6api 商户开放 API（workbuddy 模型在号池无可用账号时自动下架对应挂牌）。
+# A6_SUP_KEY = 商户中心「API 密钥」页建的 a6sk_ 管理密钥（listings:read + listings:write）。
+A6_SUP_KEY = _env('A6_SUP_KEY', '')
+A6_SUP_BASE = _env('A6_SUP_BASE', 'https://api-a6api.asia/api/sup/v1')
+A6_TAKEDOWN = _env('A6_TAKEDOWN', '1') == '1'
+A6_TAKEDOWN_INTERVAL = max(30, _env_int('A6_TAKEDOWN_INTERVAL', 120))
 # 可信反向代理跳数：用于从 X-Forwarded-For 右侧取真实客户端 IP。
 # 前面直接是 1Panel/OpenResty 时保持 1；若还挂了 CDN 则设为 CDN+反代的层数。
 TRUSTED_PROXY_HOPS = _env_int('WB_TRUSTED_PROXY_HOPS', 1)
