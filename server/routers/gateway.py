@@ -37,6 +37,22 @@ def _oai_error(message: str, status: int = 400, err_type: str = 'invalid_request
     return JSONResponse({'error': err}, status_code=status)
 
 
+# ── 流量监听隔离（eBPF mirror 只认原伪装 VPS 的流量）──────────────────────
+# 原伪装 VPS 内的 new-api（shvps 容器）访问本网关时来源是 127.0.0.1；另一个 new-api
+# 实例（shvps-na2，宿主 30001 端口，host 网络）经 docker-proxy 进来，来源是 10.99.0.1。
+# 这里只给 127.0.0.1 来的请求体打 wb_mirror=1 标记，宿主 zptap（workbuddy-sh）带
+# `--require-field wb_mirror=1` 只投递带标记的请求 → 30001 那一路的流量不进 mirror。
+MIRROR_MARK_FIELD = 'wb_mirror'
+MIRROR_MARK_VALUE = '1'
+MIRROR_SOURCE_IP = '127.0.0.1'
+
+
+def mark_mirror_source(ip: str, payload: dict) -> None:
+    """给原伪装 VPS 内 new-api 来的请求体打标记（其它来源不打）。"""
+    if ip == MIRROR_SOURCE_IP and isinstance(payload, dict):
+        payload[MIRROR_MARK_FIELD] = MIRROR_MARK_VALUE
+
+
 def _bearer(request: Request) -> str:
     auth = request.headers.get('authorization', '')
     if auth.lower().startswith('bearer '):
@@ -465,6 +481,8 @@ async def _chat(request: Request, upstream_path: str):
     key, ip, err = _authorize(request, requested_model)
     if err:
         return err
+
+    mark_mirror_source(ip, body)
 
     stream = bool(isinstance(body, dict) and body.get('stream'))
     if stream:

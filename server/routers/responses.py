@@ -849,6 +849,8 @@ async def _handle(request: Request) -> JSONResponse | StreamingResponse:
         return _failed('input 为空：Responses 请求必须带 input 或 instructions',
                        400, 'invalid_request_error', 'empty_input')
 
+    gateway.mark_mirror_source(ip, payload)
+
     if stream:
         payload.setdefault('stream_options', {})
         if isinstance(payload['stream_options'], dict):

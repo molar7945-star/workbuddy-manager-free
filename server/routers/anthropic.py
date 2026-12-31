@@ -674,6 +674,8 @@ async def messages(request: Request):
         gateway._record(key, ip, model, '', 400, 0, 0, 0, ua, str(exc), False)
         return _err(f'请求转换失败：{exc}')
 
+    gateway.mark_mirror_source(ip, payload)
+
     if stream:
         payload.setdefault('stream_options', {})
         if isinstance(payload['stream_options'], dict):
